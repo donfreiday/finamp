@@ -498,4 +498,18 @@ final class _$JellyfinApi extends JellyfinApi {
     );
     return $response.bodyOrThrow;
   }
+
+  @override
+  Future<Response<dynamic>> deleteItem({required String itemId}) {
+    final Uri $url = Uri.parse('/Items/${itemId}');
+    final Request $request = Request(
+      'DELETE',
+      $url,
+      client.baseUrl,
+    );
+    return client.send<dynamic, dynamic>(
+      $request,
+      requestConverter: JsonConverter.requestFactory,
+    );
+  }
 }

@@ -20,6 +20,7 @@ import '../components/PlayerScreen/queue_button.dart';
 import '../components/PlayerScreen/playback_mode.dart';
 import '../components/PlayerScreen/add_to_playlist_button.dart';
 import '../components/PlayerScreen/sleep_timer_button.dart';
+import '../components/PlayerScreen/delete_track_button.dart';
 
 final _albumImageProvider =
     StateProvider.autoDispose<ImageProvider?>((_) => null);
@@ -59,6 +60,7 @@ class PlayerScreen extends StatelessWidget {
           backgroundColor: Colors.transparent,
           elevation: 0,
           actions: const [
+            DeleteTrackButton(),
             SleepTimerButton(),
             AddToPlaylistButton(),
           ],

@@ -285,6 +285,12 @@ class JellyfinApiHelper {
     return UserItemDataDto.fromJson(response);
   }
 
+  /// Deletes an item from the library and filesystem.
+  Future<void> deleteItem(String itemId) async {
+    _jellyfinApiHelperLogger.info("Deleting item: $itemId");
+    await jellyfinApi.deleteItem(itemId: itemId);
+  }
+
   void addArtistToMixBuilderList(BaseItemDto item) {
     selectedMixArtistsIds.add(item.id);
   }

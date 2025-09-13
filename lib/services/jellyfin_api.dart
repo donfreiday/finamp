@@ -359,6 +359,16 @@ abstract class JellyfinApi extends ChopperService {
   @Post(path: "/Sessions/Logout", optionalBody: true)
   Future<dynamic> logout();
 
+  /// Deletes an item from the library and filesystem.
+  @FactoryConverter(
+    request: JsonConverter.requestFactory,
+  )
+  @Delete(path: "/Items/{itemId}")
+  Future<Response> deleteItem({
+    /// Item id.
+    @Path() required String itemId,
+  });
+
   static JellyfinApi create() {
     final client = ChopperClient(
       // The first part of the URL is now here
