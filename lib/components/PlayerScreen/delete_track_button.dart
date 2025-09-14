@@ -21,16 +21,25 @@ class DeleteTrackButton extends StatelessWidget {
             ? null
             : BaseItemDto.fromJson(snapshot.data!.extras!["itemJson"]);
 
-        return IconButton(
-          tooltip: "Delete track and skip",
-          icon: const Icon(
-            Icons.delete_forever,
-            color: Colors.red,
-          ),
-          onPressed: item != null
+        return GestureDetector(
+          onTap: item != null
               ? () async => await _deleteTrackAndSkip(context, item, audioHandler)
               : null,
-          iconSize: 24,
+          onLongPress: item != null
+              ? () => _showDeleteOptions(context, item, audioHandler)
+              : null,
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.delete_forever,
+              color: item != null ? Colors.red : Colors.grey,
+              size: 24,
+            ),
+          ),
         );
       },
     );
@@ -69,6 +78,193 @@ class DeleteTrackButton extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text("Failed to delete '${item.name ?? "Unknown"}': $e"),
+            backgroundColor: Colors.red[900],
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    }
+  }
+
+  void _showDeleteOptions(
+    BuildContext context,
+    BaseItemDto item,
+    MusicPlayerBackgroundTask audioHandler,
+  ) {
+    showModalBottomSheet(
+      context: context,
+      builder: (BuildContext context) {
+        return SafeArea(
+          child: Wrap(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.music_note, color: Colors.red),
+                title: const Text('Delete Track'),
+                subtitle: Text(item.name ?? 'Unknown'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _deleteTrackAndSkip(context, item, audioHandler);
+                },
+              ),
+              if (item.albumId != null)
+                ListTile(
+                  leading: const Icon(Icons.album, color: Colors.red),
+                  title: const Text('Delete Album'),
+                  subtitle: Text(item.album ?? 'Unknown Album'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _deleteAlbum(context, item, audioHandler);
+                  },
+                ),
+              if (item.albumArtists?.isNotEmpty == true)
+                ListTile(
+                  leading: const Icon(Icons.person, color: Colors.red),
+                  title: const Text('Delete Artist'),
+                  subtitle: Text(item.albumArtists!.first.name ?? 'Unknown Artist'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _deleteArtist(context, item, audioHandler);
+                  },
+                ),
+              ListTile(
+                leading: const Icon(Icons.cancel),
+                title: const Text('Cancel'),
+                onTap: () => Navigator.pop(context),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _deleteAlbum(
+    BuildContext context,
+    BaseItemDto item,
+    MusicPlayerBackgroundTask audioHandler,
+  ) async {
+    if (item.albumId == null) return;
+
+    final jellyfinApiHelper = GetIt.instance<JellyfinApiHelper>();
+    final logger = Logger("DeleteTrackButton");
+
+    // Show confirmation dialog
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Delete Album'),
+          content: Text('Are you sure you want to delete the entire album "${item.album ?? "Unknown"}"? This action cannot be undone.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      // Skip to next track first
+      await audioHandler.skipToNext();
+
+      // Delete the album from Jellyfin server
+      await jellyfinApiHelper.deleteItem(item.albumId!);
+
+      logger.info("Successfully deleted album: ${item.album} (${item.albumId})");
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Deleted album '${item.album ?? "Unknown"}'"),
+            backgroundColor: Colors.red[700],
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    } catch (e) {
+      logger.severe("Failed to delete album: ${item.album} (${item.albumId})", e);
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Failed to delete album '${item.album ?? "Unknown"}': $e"),
+            backgroundColor: Colors.red[900],
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteArtist(
+    BuildContext context,
+    BaseItemDto item,
+    MusicPlayerBackgroundTask audioHandler,
+  ) async {
+    if (item.albumArtists?.isEmpty != false) return;
+
+    final artist = item.albumArtists!.first;
+    final jellyfinApiHelper = GetIt.instance<JellyfinApiHelper>();
+    final logger = Logger("DeleteTrackButton");
+
+    // Show confirmation dialog
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Delete Artist'),
+          content: Text('Are you sure you want to delete the entire artist "${artist.name ?? "Unknown"}"? This will delete all albums and tracks by this artist. This action cannot be undone.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      // Skip to next track first
+      await audioHandler.skipToNext();
+
+      // Delete the artist from Jellyfin server
+      await jellyfinApiHelper.deleteItem(artist.id!);
+
+      logger.info("Successfully deleted artist: ${artist.name} (${artist.id})");
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Deleted artist '${artist.name ?? "Unknown"}'"),
+            backgroundColor: Colors.red[700],
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    } catch (e) {
+      logger.severe("Failed to delete artist: ${artist.name} (${artist.id})", e);
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Failed to delete artist '${artist.name ?? "Unknown"}': $e"),
             backgroundColor: Colors.red[900],
             duration: const Duration(seconds: 4),
           ),
